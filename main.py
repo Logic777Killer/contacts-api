@@ -18,6 +18,7 @@ app.add_middleware(
 DB_PATH = "/tmp/contacts.db"
 
 def init_db():
+    """Инициализация базы данных при старте"""
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("""
@@ -62,7 +63,7 @@ def home():
 @app.get("/contacts", response_model=List[Contact])
 def get_contacts():
     conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
+    conn.row_factory = sqlite3.Row  # ВАЖНО: для получения данных как словаря
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM contacts")
     contacts = cursor.fetchall()
@@ -80,9 +81,17 @@ def create_contact(contact: ContactCreate):
         )
         conn.commit()
         new_id = cursor.lastrowid
+        
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
         cursor.execute("SELECT * FROM contacts WHERE id = ?", (new_id,))
         new_contact = cursor.fetchone()
-        return dict(new_contact)
+        
+        if new_contact:
+            return dict(new_contact)
+        else:
+            raise HTTPException(status_code=404, detail="Контакт не найден после создания")
+            
     except sqlite3.IntegrityError:
         raise HTTPException(
             status_code=400, 
